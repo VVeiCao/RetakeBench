@@ -1,0 +1,71 @@
+# Default configuration
+
+common:
+  device: cuda
+  seed: 23
+  num_frames: null
+
+# Project paths are auto-generated: outputs/{stage}/{name}
+project:
+  output_root: outputs
+
+stage_0:
+  multiview:
+    model_type: sv4d2
+    num_steps: 50
+
+  preparation:
+    output_height: 480
+    output_width: 832
+
+stage_1:
+  foreground:
+    target_long_edge: 518
+    divisor: 14
+
+  background:
+    method: vipe
+    confidence_threshold: 5.0
+    pad_pixels: 5
+    voxel_size: 0.001
+    outlier_nb_neighbors: 500
+    outlier_std_ratio: 1.5
+    vipe_root: ../../third_party/vipe  # relative to reconstruction/retakebench, or absolute path
+    vipe_pipeline: lyra            # batch_run_pipeline.py uses lyra (the release setting)
+    mvd_window_size: 48            # MultiviewDepthProcessor sliding window size (larger = better quality, more VRAM)
+    depth_edge_rtol: 0.03
+    depth_min: 0.1
+    depth_max: 100.0
+
+  alignment:
+    enable_smoothing: true
+    erosion_kernel_size: 20
+    erosion_iterations: 1
+    corr_conf_threshold: 1.0
+    corr_outlier_nb_neighbors: 1000
+    corr_outlier_std_ratio: 0.5
+    complete_conf_threshold: 1.0
+    complete_outlier_nb_neighbors: 50
+    complete_outlier_std_ratio: 1.5
+    kalman_process_noise: 1.0e-9
+    kalman_measurement_noise: 0.2
+    kalman_z_penalty: 0.01  # Z-axis smoothing penalty (<1 = smoother)
+    min_points: 100
+    depth_edge_rtol: 0.01  # Stricter flying-point filter on pointmaps (<= 0 to disable). Scale-invariant.
+    save_debug_plots: false
+
+  rendering:
+    point_radius_px: 1.0
+    image_height: 480
+    image_width: 832
+    depth_percentile_min: 1.0
+    depth_percentile_max: 99.0
+    background_color: 127
+    fps: 15
+    arc_type: yaw        # Arc type: yaw (horizontal orbit) | pitch (vertical tilt) | roll (lateral roll)
+    arc_angle: -120
+
+stage_2:  # Wan2.2-VACE-Fun-A14B
+  num_inference_steps: 50
+  sigma_shift: 16.0
+  cfg_scale: 5.0

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retakebench"
+version = "0.1.0"
+description = "RetakeBench: data, inputs and evaluation for camera redirection of dynamic videos."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.23",
+  "opencv-python>=4.8",
+  "Pillow>=10.0",
+  "moviepy>=1.0.3,<2",
+  "tqdm>=4.66",
+  "trimesh>=4.0",
+  "viser>=0.2.1",
+  "yt-dlp>=2024.4.9",
+  "huggingface_hub>=0.23",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+retakebench = ["data/*.json"]
+
+[tool.ruff]
+line-length = 100

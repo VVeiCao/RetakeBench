@@ -1,0 +1,9 @@
+# Base of the main RetakeBench environment. Create it with scripts/env/create_all_envs.sh (or create_env.sh),
+# which adds the pinned PyTorch, SAM 3 and recognition-judge packages on top of this.
+name: retakebench
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - ffmpeg
+  - pip

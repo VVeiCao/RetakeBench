@@ -1,0 +1,127 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environments
+.env
+.env.*
+/.venv/
+/venv/
+/env/
+*.conda
+
+# Secrets / credentials
+*cookie*
+*cookies*.txt
+token.json
+credentials.json
+*.pem
+*.key
+.netrc
+wandb/
+
+# Local data workspace
+/data
+/local/
+
+/outputs/*
+!/outputs/README.md
+!/outputs/.gitkeep
+
+# Generated or local artifacts
+/results/
+/logs/
+/batch_logs/
+/cache/
+/.cache/
+/checkpoints/
+/checkpoint/
+/ckpt/
+/pretrained/
+/weights/
+/models/
+/method_outputs/
+/predictions/
+/source_videos/
+/reconstructed_tracks/
+/comparison_data/
+/hf_release_staging/
+/visulization/
+/visualization/
+
+/reconstruction/retakebench/batch_logs/
+/reconstruction/retakebench/checkpoints
+/reconstruction/retakebench/checkpoints/
+/reconstruction/retakebench/data_merged_reprocess/
+/reconstruction/retakebench/.render_trajectories/
+/reconstruction/retakebench/outputs*/
+/reconstruction/retakebench/rerun_vipe.txt
+
+# Large media / arrays / model artifacts
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.gif
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.tiff
+*.ply
+
+# README showcase assets (tracked deliberately)
+!assets/wolf/*.gif
+!assets/wolf/*.png
+!assets/logo.png
+*.obj
+*.glb
+*.npy
+*.npz
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.pkl
+*.pickle
+*.parquet
+*.h5
+*.hdf5
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.pptx
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Local debugging outputs and one-off inspection scripts
+/debug/
+/git-eq-run/
+
+# Machine-local command configs
+/configs/*.local.json
+
+# README figures
+!/assets/
+!/assets/*.png
+!/assets/*.gif
+!/assets/*.mp4
+!/assets/*.jpg
+!/assets/*.webp
+!/assets/logos/
+!/assets/logos/*.svg
