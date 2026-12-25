@@ -38,7 +38,7 @@
 </p>
 
 <p align="center">
-  <a href="#"><img src="https://img.shields.io/badge/arXiv-Coming%20Soon-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white" alt="arXiv"></a>
+  <a href="https://arxiv.org/abs/2612.41441"><img src="https://img.shields.io/badge/arXiv-2612.41441-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white" alt="arXiv"></a>
   <a href="https://vveicao.github.io/projects/retakebench/"><img src="https://img.shields.io/badge/Project-Page-2563eb?style=for-the-badge" alt="Project Page"></a>
   <a href="https://huggingface.co/datasets/vveicao/RetakeBench"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-HuggingFace-ffcc4d?style=for-the-badge" alt="Dataset"></a>
 </p>
@@ -156,9 +156,13 @@ From your own video and subject mask: [docs/scale_up.md](docs/scale_up.md).
 
 ```bibtex
 @misc{cao2026retakebench,
-  title  = {RetakeBench: Can Video Models Retake Dynamic Scenes from Extreme Viewpoints?},
-  author = {Wei Cao and Hao Zhang and Jiapeng Tang and Yuxuan Xue and Yulun Wu and Yingying Li and Ning Yu and Yaoyao Liu},
-  year   = {2026},
+  title         = {RetakeBench: Can Video Models Retake Dynamic Scenes from Extreme Viewpoints?},
+  author        = {Wei Cao and Hao Zhang and Jiapeng Tang and Yuxuan Xue and Yulun Wu and Yingying Li and Ning Yu and Yaoyao Liu},
+  year          = {2026},
+  eprint        = {2612.41441},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2612.41441},
 }
 ```
 
