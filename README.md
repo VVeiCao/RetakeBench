@@ -39,7 +39,7 @@
 
 <p align="center">
   <a href="https://arxiv.org/abs/2612.41441"><img src="https://img.shields.io/badge/arXiv-2612.41441-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white" alt="arXiv"></a>
-  <a href="https://vveicao.github.io/projects/retakebench/"><img src="https://img.shields.io/badge/Project-Page-2563eb?style=for-the-badge" alt="Project Page"></a>
+  <a href="https://retakebench.cvmlgroup.web.illinois.edu/"><img src="https://img.shields.io/badge/Project-Page-2563eb?style=for-the-badge" alt="Project Page"></a>
   <a href="https://huggingface.co/datasets/vveicao/RetakeBench"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-HuggingFace-ffcc4d?style=for-the-badge" alt="Dataset"></a>
 </p>
 
