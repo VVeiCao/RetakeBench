@@ -156,7 +156,7 @@ From your own video and subject mask: [docs/scale_up.md](docs/scale_up.md).
 
 ```bibtex
 @misc{cao2026retakebench,
-  title         = {RetakeBench: Can Video Models Retake Dynamic Scenes from Extreme Viewpoints?},
+  title         = {Can Video Models Retake Dynamic Scenes from Extreme Viewpoints?},
   author        = {Wei Cao and Hao Zhang and Jiapeng Tang and Yuxuan Xue and Yulun Wu and Yingying Li and Ning Yu and Yaoyao Liu},
   year          = {2026},
   eprint        = {2612.41441},
