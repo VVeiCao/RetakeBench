@@ -11,7 +11,7 @@ Usage:
         --pred_dir outputs/object_metric_masks/seeded_from_pt_box/<method> \
         --out_dir  outputs/object_metrics/results/<method>/_detection
 
-GT is read from tracks/<track>/redirected/<traj>/mask.mp4.
+GT is read from tracks/<track>/redirected/<traj>/masks/00000.png ... 00044.png.
 """
 import argparse
 import csv
@@ -42,6 +42,14 @@ def read_mask_video(path: str) -> np.ndarray:
     return np.stack(frames, axis=0)
 
 
+def read_mask_frames(path) -> np.ndarray:
+    """(n, h, w) bool masks from a folder of PNG frames in file-name order."""
+    frames = [cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) > 127 for p in sorted(Path(path).glob("*.png"))]
+    if not frames:
+        return np.zeros((0, 1, 1), dtype=bool)
+    return np.stack(frames, axis=0)
+
+
 def resize_mask_to(pred: np.ndarray, h: int, w: int) -> np.ndarray:
     if pred.shape[1] == h and pred.shape[2] == w:
         return pred
@@ -55,12 +63,12 @@ def resize_mask_to(pred: np.ndarray, h: int, w: int) -> np.ndarray:
 def gt_path_for_key(key: str, dataset_root: Path) -> Path:
     track, traj = key.split("__", 1)
     traj_root = dataset_root / "tracks" / track / "redirected" / traj
-    return traj_root / "mask.mp4"
+    return traj_root / "masks"
 
 
 def evaluate_case(pred_path: str, gt_path: str, area_thresh: int):
     pred = read_mask_video(pred_path)
-    gt = read_mask_video(gt_path)
+    gt = read_mask_frames(gt_path)
     if pred.shape[0] == 0 or gt.shape[0] == 0:
         return None
 

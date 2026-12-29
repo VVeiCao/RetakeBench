@@ -79,7 +79,7 @@ bash scripts/env/create_all_envs.sh
 
 ## Data
 
-[vveicao/RetakeBench](https://huggingface.co/datasets/vveicao/RetakeBench), 1.2 GB; accept its terms on the page once
+[vveicao/RetakeBench](https://huggingface.co/datasets/vveicao/RetakeBench), 2.5 GB; accept its terms on the page once
 (access is instant).
 
 ```bash
@@ -88,6 +88,9 @@ hf download vveicao/RetakeBench --repo-type dataset --local-dir data/retakebench
 ```
 
 File layout: [docs/data.md](docs/data.md).
+
+**v1.1** (December 2026): the source clips and masks are PNG frames instead of mp4 videos; the cases, cameras and
+metrics are unchanged. The source pixels differ from v1.0, so do not mix v1.0 and v1.1 scores in one table.
 
 ## Benchmark a model
 
@@ -101,8 +104,9 @@ inputs/<case>/ ──▶ your model ──▶ <method>/videos/<case>.mp4 ──�
 python scripts/prepare_inputs.py --out inputs
 ```
 
-Each `inputs/<case>/` holds `source.mp4` (45 frames, 832x480), `cameras.json` (the 45 target cameras; the first
-is the source camera) and `prompt.txt`.
+Each `inputs/<case>/` holds the source clip as `source_frames/` (45 PNGs, 832x480) and as `source.mp4` (the
+same pixels, losslessly encoded): use whichever your model reads. `cameras.json` has the 45 target cameras (the
+first is the source camera) and `prompt.txt` the text prompt.
 
 **2. Run your model** on each case, in its own environment, and save the video as
 `outputs/predictions/<method>/videos/<case>.mp4`: 45 frames, one per target camera.
@@ -123,8 +127,8 @@ python scripts/summarize_results.py outputs/eval/*
 
 ### Try it on two clips
 
-On the dataset's `sample/` (two clips, 4 cases, 0.4 GB). [`examples/run_your_model.py`](examples/run_your_model.py)
-loops over the cases in Python; as shipped it copies the source clip, a camera that never moves:
+On the dataset's `sample/` (two clips, 4 cases, 0.5 GB). [`examples/run_your_model.py`](examples/run_your_model.py)
+loops over the cases in Python; as shipped it returns the source clip, a camera that never moves:
 
 ```bash
 hf download vveicao/RetakeBench --repo-type dataset --include 'sample/**' --local-dir data/retakebench

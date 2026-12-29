@@ -1,32 +1,32 @@
 # Data
 
 [`vveicao/RetakeBench`](https://huggingface.co/datasets/vveicao/RetakeBench) holds the 83 cases
-(62 source clips) and only the files the benchmark reads, 0.8 GB in total:
+(62 source clips) and only the files the benchmark reads, 2.0 GB in total:
 
 ```text
 data/retakebench/
-  cases.jsonl                                   the 83 cases: track, trajectory, YouTube id, frame ids, crop
+  cases.jsonl                                   the 83 cases: track, trajectory, source intrinsics, YouTube id, frame ids, crop
   tracks/<track>/
-    video.mp4                                   source clip                    model input
-    mask_video.mp4                              source subject mask            model input
-    masks/00000.png                             frame-0 subject mask           seeds the generated-video masks
+    frames/00000.png ... 00044.png              source clip                    model input
+    source_camera.json                          frame-0 source camera          model input (optional)
+    masks/00000.png ... 00044.png               source subject masks           model input (frame 0 also seeds the metrics)
     scale_anchor_mask.png                       frame-0 static background      TransErr
     pointcloud/00000/foreground_1_view.npz      frame-0 point map              TransErr
     redirected/<trajectory>/
       trajectory.json                           target cameras                 model input, RotErr, TransErr
       prompt.txt                                text prompt                    model input
-      mask.mp4                                  pseudo ground-truth mask       D, R, cMaskIoU
+      masks/00000.png ... 00044.png             pseudo ground-truth masks      D, R, cMaskIoU
 ```
 
-Videos are 45 frames at 832x480 and 15 fps. Cameras are OpenCV, in the frame of the first source
-camera, so every target path starts at the source view. Units are those of the ViPE reconstruction,
-not metres (see [metric scale](#metric-scale)). Check a download with
+Clips and masks are 45 PNG frames at 832x480 (15 fps); masks are 0 or 255. Cameras are OpenCV, in the
+frame of the first source camera, so every target path starts at the source view. Units are those of the
+ViPE reconstruction, not metres (see [metric scale](#metric-scale)). Check a download with
 
 ```bash
 python scripts/data/validate_dataset.py --dataset-root data/retakebench
 ```
 
-`sample/` (0.4 GB) repeats this layout for two clips (4 cases) and adds what the point-cloud viewer
+`sample/` (0.5 GB) repeats this layout for two clips (4 cases) and adds what the point-cloud viewer
 plays:
 
 ```text
@@ -34,13 +34,26 @@ data/retakebench/sample/tracks/<track>/
   camera.json                                   source cameras
   pointcloud/global_background.ply              static background point cloud
   pointcloud/<frame>/foreground_5_views_aligned_smooth.ply   subject point cloud, 45 frames
-  redirected/<trajectory>/depth.mp4             target depth
+  redirected/<trajectory>/depth/00000.png ...   target depth
 ```
 
 It is also a complete small dataset: `validate_dataset.py`, `prepare_inputs.py`,
 `examples/run_your_model.py` and `evaluate.py` all take `--dataset-root data/retakebench/sample`.
 
-## Source clips
+## Source frames
+
+The source clips are PNG frames. Feed your model these pixels: compressing the source to a lossy video
+first changes the generated videos and the scores. If your model reads a video file, use the lossless
+`source.mp4` that `scripts/prepare_inputs.py` makes from the frames, or call
+`retakebench.frames.encode_video(frames_dir, "source.mp4")`; it decodes to the exact PNG pixels.
+Do not re-encode the frames with default ffmpeg or OpenCV settings; they are lossy.
+
+## Source camera
+
+`source_camera.json` holds the source camera of frame 0: `intrinsic` (3x3, pixels at 832x480, the same in
+all 45 frames) and `extrinsic_world_to_camera` (3x4). The evaluation does not need it.
+
+## Rebuild the clips from YouTube
 
 The clips are cut from public YouTube videos (ids and frame ids in `cases.jsonl`). The same clips can
 be rebuilt from YouTube; they come out within a few intensity levels of the released ones because the

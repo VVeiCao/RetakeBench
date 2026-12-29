@@ -3,7 +3,7 @@
     from retakebench.cases import load_cases
 
     for case in load_cases("data/retakebench"):
-        video = my_model(case.source_video, case.target_c2w(), case.target_intrinsics(), case.prompt)
+        video = my_model(case.source_frames, case.target_c2w(), case.target_intrinsics(), case.prompt)
         save(video, f"my_method/videos/{case.output_name}")
 
 Each case is one source clip (45 frames, 832x480, 15 fps) and one target camera path. Cameras are
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
+from retakebench.frames import frame_paths
 from retakebench.trajectory import load_target_c2w, load_target_intrinsics, metric_scale
 
 
@@ -44,20 +45,22 @@ class Case:
         return self.dataset_root / "tracks" / self.track / "redirected" / self.trajectory
 
     @property
-    def source_video(self) -> Path | None:
-        """Source RGB clip: <dataset_root>/tracks/<track>/video.mp4, or under source_root if given."""
+    def source_frames(self) -> Path | None:
+        """Folder with the source clip as PNG frames: <dataset_root>/tracks/<track>/frames, or under
+        source_root if given. retakebench.frames.encode_video turns it into a lossless video."""
         roots = [self.dataset_root]
         if self.source_root is not None:
             roots.insert(0, self.source_root)
         for root in roots:
-            path = root / "tracks" / self.track / "video.mp4"
-            if path.exists():
+            path = root / "tracks" / self.track / "frames"
+            if frame_paths(path):
                 return path
         return None
 
     @property
-    def source_mask_video(self) -> Path:
-        return self.dataset_root / "tracks" / self.track / "mask_video.mp4"
+    def source_masks(self) -> Path:
+        """Folder with the source subject masks as PNG frames (255 = subject)."""
+        return self.dataset_root / "tracks" / self.track / "masks"
 
     @property
     def prompt(self) -> str:

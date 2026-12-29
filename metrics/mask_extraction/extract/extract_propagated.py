@@ -2,7 +2,7 @@
 """SAM3 tracker (mask-seed) propagation using SOURCE video's frame-0 mask
 as identity anchor.
 
-Why not the target pseudo-GT `mask.mp4` frame 0?
+Why not the target pseudo-GT `masks/00000.png`?
   - Source mask is the pristine hand/AIM-curated mask of the intended
     foreground subject.
   - RetakeBench's refined mask went through SAM3 once already → adds boundary
@@ -57,7 +57,7 @@ MASK_THRESHOLD = 127
 #        (pristine, original camera view, frame 0 of redirected ≈ source since
 #         redirected camera starts at source pose)
 #   gt:  target pseudo-GT mask at the redirected view,
-#        redirected/<traj>/mask.mp4 frame 0
+#        redirected/<traj>/masks/00000.png
 #        (already SAM3-processed, identity matches the downstream GT)
 SEED_SOURCES = {"src", "gt"}
 
@@ -72,7 +72,7 @@ def seed_path_for(seed_source: str, track: str, traj: str) -> Path:
     if seed_source == "src":
         return DATASET_ROOT / track / "masks" / "00000.png"
     if seed_source == "gt":
-        return DATASET_ROOT / track / "redirected" / traj / "mask.mp4"
+        return DATASET_ROOT / track / "redirected" / traj / "masks" / "00000.png"
     raise ValueError(f"unknown seed_source: {seed_source!r}")
 
 
@@ -218,7 +218,7 @@ def main():
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--seed-source", required=True, choices=sorted(SEED_SOURCES),
                     help="src = tracks/<track>/masks/00000.png, "
-                         "gt = redirected/<traj>/mask.mp4 frame 0")
+                         "gt = redirected/<traj>/masks/00000.png")
     ap.add_argument("--prompt-mode", default="mask", choices=sorted(PROMPT_MODES),
                     help="How to pass the seed to SAM3: 'mask' = add_new_mask "
                          "(hard-store); 'pt_erosion' = 3 points inside eroded "

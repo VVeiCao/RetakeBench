@@ -13,8 +13,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "evaluation"))
+sys.path[:0] = [str(ROOT / "scripts" / "evaluation"), str(ROOT / "src")]
 from env_utils import CREATE_HINT, MAIN_ENV, RECON_ENV, check_imports, conda_env_python, use_env  # noqa: E402
+from retakebench.frames import video_to_frames  # noqa: E402
 
 if __name__ == "__main__":  # run in the retakebench environment, whichever Python started this script
     use_env(["cv2", "numpy"])
@@ -29,7 +30,9 @@ PROTECTED_DATA_ROOTS = (
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case-name", required=True)
-    parser.add_argument("--input-video", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--input-frames", type=Path, help="Source clip as a folder of PNG frames (preferred).")
+    source.add_argument("--input-video", type=Path, help="Source clip as a video.")
     mask = parser.add_mutually_exclusive_group(required=True)
     mask.add_argument("--mask-video", type=Path)
     mask.add_argument("--mask-dir", type=Path)
@@ -59,6 +62,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--gpu", default="0")
     parser.add_argument("--seed", type=int, default=23)
     parser.add_argument("--intrinsics-mode", choices=("noopt", "opt"), default="noopt")
+    parser.add_argument("--source-intrinsics", type=Path,
+                        help="foreground_1_view.npz of a benchmark clip (tracks/<track>/pointcloud/00000/). Uses its "
+                             "source intrinsics instead of estimating the focal length; needs --intrinsics-mode noopt.")
     parser.add_argument("--bench-env", default=MAIN_ENV, help="input preparation and packaging")
     parser.add_argument("--recon-env", default=RECON_ENV, help="reconstruction, rendering, Wan2.2 VACE")
     parser.add_argument("--sam3-env", default=MAIN_ENV, help="SAM 3 mask refinement")
@@ -70,7 +76,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--package-mode", choices=("copy", "symlink"), default="copy")
     parser.add_argument("--no-source-rgb", dest="include_source_rgb", action="store_false",
-                        help="leave the source clip (video.mp4) out of the packaged case")
+                        help="leave the source frames (frames/) out of the packaged case")
     parser.add_argument("--start-at", choices=STAGES, default="prepare")
     parser.add_argument("--stop-after", choices=STAGES, default="package")
     parser.add_argument("--dry-run", action="store_true")
@@ -254,12 +260,6 @@ def package_release(
     track_out.mkdir(parents=True, exist_ok=True)
 
     place(
-        processed_track / "mask_video.mp4",
-        track_out / "mask_video.mp4",
-        mode=args.package_mode,
-        overwrite=args.overwrite,
-    )
-    place(
         processed_track / "masks",
         track_out / "masks",
         mode=args.package_mode,
@@ -276,8 +276,8 @@ def package_release(
 
     if args.include_source_rgb:  # model input, as in the benchmark
         place(
-            processed_track / "input.mp4",
-            track_out / "video.mp4",
+            processed_track / "frames",
+            track_out / "frames",
             mode=args.package_mode,
             overwrite=args.overwrite,
         )
@@ -310,18 +310,9 @@ def package_release(
         mode=args.package_mode,
         overwrite=args.overwrite,
     )
-    place(
-        render_dir / "inference" / "rendered_depths.mp4",
-        traj_out / "depth.mp4",
-        mode=args.package_mode,
-        overwrite=args.overwrite,
-    )
-    place(
-        render_dir / "inference" / "mask.mp4",
-        traj_out / "mask.mp4",
-        mode=args.package_mode,
-        overwrite=args.overwrite,
-    )
+    for name, folder, is_mask in (("rendered_depths.mp4", "depth", False), ("mask.mp4", "masks", True)):
+        remove_existing(traj_out / folder, args.overwrite)
+        video_to_frames(render_dir / "inference" / name, traj_out / folder, mask=is_mask)
     place(
         render_dir / "inference" / "generated_prompt.txt",
         traj_out / "prompt.txt",
@@ -335,7 +326,16 @@ def package_release(
 def main() -> None:
     args = parse_args()
     validate_trajectory_args(args)
-    args.input_video = args.input_video.resolve()
+    if args.input_frames:
+        args.input_frames = args.input_frames.resolve()
+    if args.input_video:
+        args.input_video = args.input_video.resolve()
+    if args.source_intrinsics:
+        args.source_intrinsics = args.source_intrinsics.resolve()
+        if args.intrinsics_mode != "noopt":
+            raise SystemExit("error: --source-intrinsics needs --intrinsics-mode noopt")
+        if not args.source_intrinsics.is_file():
+            raise SystemExit(f"error: {args.source_intrinsics} not found")
     if args.mask_video:
         args.mask_video = args.mask_video.resolve()
     if args.mask_dir:
@@ -374,8 +374,7 @@ def main() -> None:
         cmd = [
             *py_cmd(args, args.bench_env),
             ROOT / "scripts" / "pipeline" / "process_custom_video.py",
-            "--input-video",
-            args.input_video,
+            *(["--input-frames", args.input_frames] if args.input_frames else ["--input-video", args.input_video]),
             "--out-root",
             workspace / "processed" / "tracks" / args.case_name,
             "--case-name",
@@ -436,6 +435,12 @@ def main() -> None:
             "--seed",
             args.seed,
         ]
+        if args.source_intrinsics:  # same layout as the dataset, under this case's name
+            root = workspace / "source_intrinsics"
+            if not args.dry_run:
+                place(args.source_intrinsics, root / "tracks" / args.case_name / "pointcloud" / "00000"
+                      / "foreground_1_view.npz", mode="copy", overwrite=True)
+            cmd.extend(["--intrinsics-root", root])
         if args.overwrite:
             cmd.append("--force")
         run("reconstruct", cmd, dry_run=args.dry_run)

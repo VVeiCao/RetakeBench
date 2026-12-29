@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a 45-frame custom RetakeBench-style clip from a user video.
+"""Prepare a 45-frame custom RetakeBench-style clip from a user video or a folder of PNG frames.
 
 This is the lightweight scale-up entrypoint. It samples frames, resizes them to
 832x480, writes `frames/`, `input.mp4`, and masks. For high-quality
@@ -61,6 +61,25 @@ def read_mask_video(path: Path, n: int, width: int, height: int) -> list[np.ndar
     return masks
 
 
+def read_source(args: argparse.Namespace):
+    """(number of source frames, function that reads frame i as BGR)."""
+    if args.input_frames:
+        paths = sorted(args.input_frames.glob("*.png"))
+        if not paths:
+            raise RuntimeError(f"no PNG frames in {args.input_frames}")
+        return len(paths), lambda i: cv2.imread(str(paths[i]), cv2.IMREAD_COLOR)
+    cap = cv2.VideoCapture(str(args.input_video))
+    if not cap.isOpened():
+        raise RuntimeError(f"could not open video: {args.input_video}")
+
+    def read(i: int):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, i)
+        ok, frame = cap.read()
+        return frame if ok else None
+
+    return int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), read
+
+
 def encode(frames_dir: Path, pattern: str, output: Path, fps: float) -> None:
     cmd = [
         ffmpeg_bin(),
@@ -82,7 +101,9 @@ def encode(frames_dir: Path, pattern: str, output: Path, fps: float) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input-video", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--input-video", type=Path)
+    source.add_argument("--input-frames", type=Path, help="folder of PNG frames (no video compression)")
     parser.add_argument("--out-root", type=Path, required=True)
     parser.add_argument("--case-name", default="custom_case")
     parser.add_argument("--num-frames", type=int, default=45)
@@ -123,21 +144,16 @@ def main() -> None:
     frames_dir.mkdir(parents=True, exist_ok=True)
     masks_dir.mkdir(parents=True, exist_ok=True)
 
-    cap = cv2.VideoCapture(str(args.input_video))
-    if not cap.isOpened():
-        raise RuntimeError(f"could not open video: {args.input_video}")
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    total, read_frame = read_source(args)
     end = args.end_frame if args.end_frame is not None else total - 1
     indices = np.linspace(args.start_frame, end, args.num_frames).astype(int)
 
     for out_idx, frame_idx in enumerate(indices):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(frame_idx))
-        ok, frame = cap.read()
-        if not ok:
+        frame = read_frame(int(frame_idx))
+        if frame is None:
             raise RuntimeError(f"failed to read frame {frame_idx}")
         resized = resize_letterbox(frame, args.width, args.height)
         cv2.imwrite(str(frames_dir / f"{out_idx:05d}.png"), resized)
-    cap.release()
 
     if args.mask_dir:
         mask_paths = sorted(args.mask_dir.glob("*.png"))
@@ -168,7 +184,7 @@ def main() -> None:
         "width": args.width,
         "height": args.height,
         "fps": args.fps,
-        "source_video": str(args.input_video),
+        "source": str(args.input_frames or args.input_video),
         "sampled_frame_indices": [int(x) for x in indices],
         "mask_source": str(args.mask_dir or args.mask_video or "placeholder_all_white"),
     }

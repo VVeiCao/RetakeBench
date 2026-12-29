@@ -81,7 +81,8 @@ class VIPeBackgroundGenerator:
                  depth_edge_rtol: float = 0.03,
                  depth_min: float = 0.1,
                  depth_max: float = 100.0,
-                 mvd_window_size: int = 48):
+                 mvd_window_size: int = 48,
+                 fixed_intrinsics: Optional[List[float]] = None):
         self.vipe_root = str(vipe_root)
         self.vipe_pipeline = vipe_pipeline
         self.pad_pixels = pad_pixels
@@ -93,6 +94,7 @@ class VIPeBackgroundGenerator:
         self.depth_min = depth_min
         self.depth_max = depth_max
         self.mvd_window_size = mvd_window_size
+        self.fixed_intrinsics = fixed_intrinsics  # [fx, fy, cx, cy] or None (GeoCalib estimate)
 
     # ------------------------------------------------------------------
     # vipe invocation (direct Python API)
@@ -114,6 +116,43 @@ class VIPeBackgroundGenerator:
                 raise FileNotFoundError(f"Original image not found: {src}")
 
         return str(frames_dir)
+
+    def _use_fixed_intrinsics(self):
+        """Make vipe start from the given focal length instead of the GeoCalib estimate.
+
+        With optimize_intrinsics=false vipe keeps this value for the whole clip. vipe's pinhole model has one
+        focal length and the principal point at the image center, so other intrinsics are rejected.
+        Returns a function that restores vipe.
+        """
+        from vipe.pipeline import default as vipe_default
+        from vipe.pipeline.processors import IntrinsicEstimationProcessor
+        from vipe.utils.cameras import CameraType
+
+        if not os.environ.get("VIPE_NO_OPT_INTR"):
+            raise ValueError("fixed intrinsics need VIPE_NO_OPT_INTR=1 (--intrinsics-mode noopt)")
+        fx, fy, cx, cy = self.fixed_intrinsics
+        if abs(fx / fy - 1) > 1e-3:
+            raise ValueError(f"vipe needs fx == fy, got {fx} and {fy}")
+
+        class FixedIntrinsicsProcessor(IntrinsicEstimationProcessor):
+            def __init__(self, video_stream, camera_type=CameraType.PINHOLE):
+                super().__init__(video_stream)
+                if camera_type != CameraType.PINHOLE:
+                    raise ValueError("fixed intrinsics support only the pinhole camera")
+                height, width = video_stream.frame_size()
+                if abs(cx - width / 2) > 1 or abs(cy - height / 2) > 1:
+                    raise ValueError(f"principal point ({cx}, {cy}) is not the center of {width}x{height} frames")
+                self.fov_y = 2 * np.arctan(height / (2 * fy))
+                self.camera_type = camera_type
+
+        original = vipe_default.GeoCalibIntrinsicsProcessor
+        vipe_default.GeoCalibIntrinsicsProcessor = FixedIntrinsicsProcessor
+        logger.info(f"Using the given focal length {fy:.2f} px (no GeoCalib estimate)")
+
+        def restore():
+            vipe_default.GeoCalibIntrinsicsProcessor = original
+
+        return restore
 
     def _run_vipe(self, frames_dir: str, output_dir: str):
         """Run vipe pipeline directly via Python API."""
@@ -180,6 +219,8 @@ class VIPeBackgroundGenerator:
             _orig_defaults[0], self.mvd_window_size, *_orig_defaults[2:]
         )
 
+        restore_intrinsics = self._use_fixed_intrinsics() if self.fixed_intrinsics else None
+
         logger.info(f"Running vipe pipeline on {frames_dir} (mvd_window_size={self.mvd_window_size})")
         stream_list = StreamList.make(stream_cfg)
         pipeline = make_pipeline(pipeline_cfg)
@@ -191,6 +232,8 @@ class VIPeBackgroundGenerator:
                 pipeline.run(video_stream)
         finally:
             MultiviewDepthProcessor.__init__.__defaults__ = _orig_defaults
+            if restore_intrinsics is not None:
+                restore_intrinsics()
 
         logger.info("vipe pipeline completed.")
 
@@ -483,6 +526,7 @@ class VIPeBackgroundGenerator:
             depth_min=config.get('stage_1.background.depth_min', 0.1),
             depth_max=config.get('stage_1.background.depth_max', 100.0),
             mvd_window_size=config.get('stage_1.background.mvd_window_size', 48),
+            fixed_intrinsics=config.get('stage_1.background.fixed_intrinsics', None),
         )
 
 

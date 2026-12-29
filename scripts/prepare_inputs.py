@@ -5,9 +5,11 @@
 
 inputs/
   cases.jsonl                    one line per case (name, output_name and the paths below)
+  sources/<track>.mp4            the source frames as a lossless video, made here (15 fps, H.264 RGB)
   <case>/
-    source.mp4                   source clip, 45 frames, 832x480, 15 fps (symlink)
-    source_mask.mp4              source foreground mask (symlink)
+    source_frames/               source clip: 00000.png ... 00044.png, 832x480 (symlink)
+    source.mp4                   the same frames as a lossless video (symlink), for models that read videos
+    source_masks/                source subject masks: 00000.png ... 00044.png (symlink)
     prompt.txt                   text prompt
     target_c2w.npy               (45, 4, 4) target camera-to-world, OpenCV, released units
     target_c2w_metric.npy        (45, 4, 4) the same with translations in approximate metres
@@ -39,6 +41,7 @@ if importlib.util.find_spec("retakebench") is None:  # works without installing 
 import numpy as np  # noqa: E402
 
 from retakebench.cases import load_cases  # noqa: E402
+from retakebench.frames import encode_video  # noqa: E402
 
 
 def link(src: Path, dst: Path) -> None:
@@ -51,25 +54,30 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--dataset-root", type=Path, default=Path("data/retakebench"))
     ap.add_argument("--source-root", type=Path,
-                    help="other folder with tracks/<track>/video.mp4 (default: the dataset's own clips)")
+                    help="other folder with tracks/<track>/frames (default: the dataset's own frames)")
     ap.add_argument("--out", type=Path, default=Path("inputs"))
     args = ap.parse_args()
 
     cases = load_cases(args.dataset_root, args.source_root)
     if not cases:
         sys.exit(f"no case of {args.dataset_root}/cases.jsonl is present; see README, Data")
-    missing = [c.name for c in cases if c.source_video is None]
+    missing = [c.name for c in cases if c.source_frames is None]
     if missing:
-        sys.exit(f"{len(missing)} of {len(cases)} cases have no source video tracks/<track>/video.mp4 "
+        sys.exit(f"{len(missing)} of {len(cases)} cases have no source frames tracks/<track>/frames "
                  f"(e.g. {missing[0]}); see docs/data.md")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    rows, no_scale = [], []
+    rows, no_scale, encoded = [], [], set()
     for case in cases:
         d = args.out / case.name
         d.mkdir(exist_ok=True)
-        link(case.source_video, d / "source.mp4")
-        link(case.source_mask_video, d / "source_mask.mp4")
+        link(case.source_frames, d / "source_frames")
+        video = args.out / "sources" / f"{case.track}.mp4"
+        if case.track not in encoded:
+            encode_video(case.source_frames, video)
+            encoded.add(case.track)
+        link(video, d / "source.mp4")
+        link(case.source_masks, d / "source_masks")
         (d / "prompt.txt").write_text(case.prompt + "\n")
         c2w, K = case.target_c2w(), case.target_intrinsics()
         try:  # benchmark tracks only; new cases from scale-up have no metric factor

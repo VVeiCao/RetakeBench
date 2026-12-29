@@ -65,6 +65,8 @@ def build_command(args: argparse.Namespace, scenes_file: Path | None) -> list[st
         cmd.extend(["--prepared-root", args.prepared_root])
     if args.data_root:
         cmd.extend(["--data-root", args.data_root])
+    if args.intrinsics_root:
+        cmd.extend(["--intrinsics-root", str(args.intrinsics_root.resolve())])
     if args.stamps_subdir:
         cmd.extend(["--stamps-subdir", args.stamps_subdir])
     cmd.extend(["--seed", str(args.seed)])
@@ -118,6 +120,9 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="Ignore done stamps and rebuild selected scenes.")
     parser.add_argument("--vipe-pipeline", default="lyra")
     parser.add_argument("--intrinsics-mode", choices=("noopt", "opt"), default="noopt")
+    parser.add_argument("--intrinsics-root", type=Path,
+                        help="RetakeBench dataset root (the folder with tracks/). Uses the released source intrinsics "
+                             "of each scene instead of estimating the focal length. Needs --intrinsics-mode noopt.")
     parser.add_argument("--prepared-root", default="outputs/prepared_vipe_lyra_noopt",
                         help="Reconstruction output root.")
     parser.add_argument(
@@ -130,6 +135,8 @@ def main() -> int:
     parser.add_argument("--deterministic-strict", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="Print command without running it.")
     args = parser.parse_args()
+    if args.intrinsics_root and args.intrinsics_mode != "noopt":
+        parser.error("--intrinsics-root needs --intrinsics-mode noopt")
 
     scenes = read_scenes(args.scenes_file, args.scene)
     temp_file = None

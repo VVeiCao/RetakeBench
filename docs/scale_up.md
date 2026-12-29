@@ -10,8 +10,9 @@ bring the selected source video and source mask here.
 
 You need:
 
-- one source RGB video with a single main foreground subject
-- one source foreground mask video, or a directory of 45 PNG masks
+- one source RGB clip with a single main foreground subject, as a folder of PNG frames
+  (`--input-frames`, preferred) or a video (`--input-video`)
+- one source foreground mask, as a directory of 45 PNG masks (`--mask-dir`) or a video (`--mask-video`)
 - one target trajectory, specified by yaw/pitch/roll/scale
 
 The source RGB and source mask are resized/sampled into a 45-frame 832x480
@@ -36,8 +37,9 @@ SAMPLE_TRACK=data/retakebench/tracks/bear_NnAlfavy2us_003_001_seq1
 
 python scripts/pipeline/run_scale_up_case.py \
   --case-name bear_sample_scaleup \
-  --input-video $SAMPLE_TRACK/video.mp4 \
-  --mask-video $SAMPLE_TRACK/mask_video.mp4 \
+  --input-frames $SAMPLE_TRACK/frames \
+  --source-intrinsics $SAMPLE_TRACK/pointcloud/00000/foreground_1_view.npz \
+  --mask-dir $SAMPLE_TRACK/masks \
   --yaw 120 \
   --pitch 0 \
   --roll 0 \
@@ -45,6 +47,10 @@ python scripts/pipeline/run_scale_up_case.py \
   --workspace outputs/scale_up/bear_sample_scaleup \
   --gpu 0
 ```
+
+`--source-intrinsics` reuses the released source intrinsics of a benchmark clip, so the new
+reconstruction has the released scale. Leave it out for your own videos; the focal length is then
+estimated from the frames.
 
 ## Generic Command
 
@@ -60,6 +66,8 @@ python scripts/pipeline/run_scale_up_case.py \
   --workspace outputs/scale_up/my_case \
   --gpu 0
 ```
+
+For a folder of PNG frames, replace `--input-video` with `--input-frames /path/to/frames`.
 
 For a directory of mask PNGs, replace `--mask-video` with:
 
@@ -79,15 +87,15 @@ clouds and the target depth:
 outputs/scale_up/<case-name>/release/
   cases.jsonl                         one row per packaged case
   tracks/<case-name>/
-    video.mp4                         source clip (leave it out with --no-source-rgb)
-    mask_video.mp4, masks/*.png       source subject masks
+    frames/*.png                      source clip (leave it out with --no-source-rgb)
+    masks/*.png                       source subject masks
     scale_anchor_mask.png             frame-0 static background
     camera.json                       source cameras
     pointcloud/
       global_background.ply
       <frame>/foreground_1_view.{npz,ply}, foreground_5_views_aligned_smooth.{npz,ply}
     redirected/<trajectory>/
-      trajectory.json, prompt.txt, mask.mp4, depth.mp4
+      trajectory.json, prompt.txt, masks/*.png, depth/*.png
 ```
 
 Evaluate a method on it like on the benchmark:

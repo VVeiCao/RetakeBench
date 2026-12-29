@@ -20,6 +20,8 @@ import time
 import traceback
 from pathlib import Path
 
+import numpy as np
+
 for var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
             "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
     os.environ.setdefault(var, "4")
@@ -118,6 +120,9 @@ VIPE_PREPARED = REPO / "outputs" / "prepared_vipe_lyra_noopt"
 
 DEFAULT_VIPE_PIPELINE = "lyra"
 
+# Dataset root with the released source intrinsics (--intrinsics-root); None = estimate the focal length.
+INTRINSICS_ROOT: Path | None = None
+
 REUSE_FILES_IN_POINTCLOUD = (
     "{fid}_foreground_5_views.ply",
     "{fid}_foreground_5_views.npz",
@@ -161,6 +166,16 @@ def configure_intrinsics_mode(mode: str) -> None:
         os.environ.pop("VIPE_NO_OPT_INTR", None)
     else:
         raise ValueError(f"unknown intrinsics mode: {mode}")
+
+
+def load_released_intrinsics(root: Path, scene: str) -> list[float]:
+    """[fx, fy, cx, cy] of the released source camera (constant over the 45 frames of a clip)."""
+    path = root / "tracks" / scene / "pointcloud" / "00000" / "foreground_1_view.npz"
+    if not path.is_file():
+        raise FileNotFoundError(f"released intrinsics not found: {path}")
+    with np.load(path) as data:
+        K = data["intrinsic"]
+    return [float(K[0, 0]), float(K[1, 1]), float(K[0, 2]), float(K[1, 2])]
 
 
 def remove_path(path: Path) -> None:
@@ -240,6 +255,8 @@ def build_vipe_config(scene: str, prepared_vipe_dir: Path):
     cfg.update("stage_1.background.outlier_nb_neighbors", 100)
     if "VIPE_PIPELINE_OVERRIDE" in globals() and VIPE_PIPELINE_OVERRIDE:
         cfg.update("stage_1.background.vipe_pipeline", VIPE_PIPELINE_OVERRIDE)
+    if INTRINSICS_ROOT is not None:
+        cfg.update("stage_1.background.fixed_intrinsics", load_released_intrinsics(INTRINSICS_ROOT, scene))
     cfg._auto_generate_paths()
     return cfg
 
@@ -283,6 +300,8 @@ def main():
                         help="VIPE pipeline config: dav3 / lyra / default (default: lyra)")
     parser.add_argument("--intrinsics-mode", choices=("noopt", "opt"), default="noopt",
                         help="noopt sets VIPE_NO_OPT_INTR=1; opt clears it and lets VIPE optimize intrinsics.")
+    parser.add_argument("--intrinsics-root", type=Path, default=None,
+                        help="Dataset root (with tracks/) whose released source intrinsics replace the GeoCalib estimate.")
     parser.add_argument("--seed", type=int, default=23,
                         help="Seed for Python/NumPy/Torch reconstruction components.")
     parser.add_argument("--no-deterministic", action="store_true",
@@ -291,7 +310,11 @@ def main():
                         help="Abort on PyTorch non-deterministic CUDA ops instead of warning.")
     args = parser.parse_args()
 
-    global DATA_DIR, VIPE_PREPARED, STAMPS, VIPE_PIPELINE_OVERRIDE
+    if args.intrinsics_root and args.intrinsics_mode != "noopt":
+        parser.error("--intrinsics-root needs --intrinsics-mode noopt")
+
+    global DATA_DIR, VIPE_PREPARED, STAMPS, VIPE_PIPELINE_OVERRIDE, INTRINSICS_ROOT
+    INTRINSICS_ROOT = args.intrinsics_root
     if args.data_root:
         p = Path(args.data_root)
         DATA_DIR = p if p.is_absolute() else (REPO / p)
@@ -325,6 +348,7 @@ def main():
           f"warn_only={not args.deterministic_strict}", flush=True)
     print(
         f"{tag} vipe_pipeline={VIPE_PIPELINE_OVERRIDE} intrinsics_mode={args.intrinsics_mode} "
+        f"intrinsics_root={INTRINSICS_ROOT} "
         f"VIPE_NO_OPT_INTR={os.environ.get('VIPE_NO_OPT_INTR', '<unset>')}",
         flush=True,
     )

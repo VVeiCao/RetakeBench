@@ -70,15 +70,14 @@ def install_public_dataset_adapters(module, dataset_tracks: Path) -> None:
     """Adapt the legacy extractor to the public dataset layout.
 
     The public benchmark supports arbitrary user method names and stores the
-    final target pseudo-GT mask as `mask.mp4`.
+    final target pseudo-GT mask as PNG frames, `masks/`.
     """
 
     def seed_path_for(seed_source: str, track: str, traj: str) -> Path:
         if seed_source == "src":
             return dataset_tracks / track / "masks" / "00000.png"
         if seed_source == "gt":
-            new_name = dataset_tracks / track / "redirected" / traj / "mask.mp4"
-            return new_name
+            return dataset_tracks / track / "redirected" / traj / "masks" / "00000.png"
         raise ValueError(f"unknown seed_source: {seed_source!r}")
 
     def enumerate_cases(configs, seed_source: str):

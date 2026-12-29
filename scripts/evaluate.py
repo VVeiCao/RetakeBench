@@ -288,8 +288,8 @@ def main() -> None:
         case_out = out / "metrics" / key
         print(f"\n[{i}/{len(keys)}] {track}_{trajectory}")
         if "object" in args.steps:
-            gt = case_out / "_gt" / "tracks" / track / "redirected" / trajectory / "mask.mp4"
-            link(dataset_root / "tracks" / track / "redirected" / trajectory / "mask.mp4", gt)
+            gt = case_out / "_gt" / "tracks" / track / "redirected" / trajectory / "masks"
+            link(dataset_root / "tracks" / track / "redirected" / trajectory / "masks", gt)
             obj = case_out / "object_metrics"
             for name, script in (("detection", "detection/eval_detection.py"),
                                  ("localization", "localization/eval_localization.py")):

@@ -8,31 +8,12 @@ This mirrors the canonical released-data path:
 * AIM's crop helper zero-pads then uses OpenCV's default linear resize;
 * the exported source RGB was written as JPEG quality 95, so regenerated
   frames pass through the same JPEG round-trip before being stored as PNGs;
-* the track mp4 is encoded at the benchmark playback FPS, normally 15 fps.
+* the clip is stored as PNG frames; it is never written as a compressed video.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
-import subprocess
-import sys
-
-
-def _ffmpeg_bin() -> str:
-    env_ffmpeg = Path(sys.executable).resolve().parent / "ffmpeg"
-    if env_ffmpeg.exists():
-        return str(env_ffmpeg)
-    found = shutil.which("ffmpeg")
-    if found:
-        return found
-    try:
-        import imageio_ffmpeg
-
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
-        pass
-    raise RuntimeError("ffmpeg not found. Install it in the conda environment.")
 
 
 def crop_and_resize(frame, box: list[int], output_resolution: tuple[int, int]):
@@ -114,29 +95,6 @@ def read_moviepy_clip_frames(clip_path: Path, frame_ids: list[int], fps: float |
     return frames
 
 
-def encode_video(frames_dir: Path, output_path: Path, fps: float) -> None:
-    cmd = [
-        _ffmpeg_bin(),
-        "-y",
-        "-framerate",
-        str(fps),
-        "-i",
-        str(frames_dir / "%05d.png"),
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        "-crf",
-        "18",
-        "-preset",
-        "medium",
-        str(output_path),
-    ]
-    rc = subprocess.call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if rc != 0 or not output_path.exists():
-        raise RuntimeError(f"ffmpeg encode failed for {output_path}")
-
-
 def reconstruct_track(
     video_path: str | Path,
     track_info: dict,
@@ -145,14 +103,13 @@ def reconstruct_track(
     clip_path: str | Path | None = None,
     require_clip: bool = False,
     frame_source: str = "auto",
-    fps: float | None = None,
     overwrite: bool = False,
 ) -> Path:
-    """Crop selected source frames into one benchmark track video."""
+    """Crop the selected source frames of one benchmark track into PNGs in output_path (a folder)."""
 
     video_path = Path(video_path)
     output_path = Path(output_path)
-    if output_path.exists() and not overwrite:
+    if len(list(output_path.glob("*.png"))) >= track_info.get("num_frames", 45) and not overwrite:
         return output_path
     if not video_path.exists():
         raise FileNotFoundError(video_path)
@@ -200,9 +157,7 @@ def reconstruct_track(
         )
 
     width, height = track_info.get("output_resolution", [832, 480])
-    out_fps = float(fps or track_info.get("output_fps") or 15)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    frames_dir = output_path.parent / "frames"
+    frames_dir = output_path
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     if use_clip:
@@ -250,7 +205,6 @@ def reconstruct_track(
                 cv2.imwrite(str(frames_dir / f"{idx:05d}.png"), cropped)
         finally:
             cap.release()
-    encode_video(frames_dir, output_path, out_fps)
 
     return output_path
 
@@ -268,7 +222,7 @@ def reconstruct_tracks_for_video(
 ) -> list[Path]:
     outputs = []
     for track_name, info in tracks:
-        output_path = Path(output_root) / "tracks" / track_name / "video.mp4"
+        output_path = Path(output_root) / "tracks" / track_name / "frames"
         outputs.append(output_path)
         if not dry_run:
             clip_path = None

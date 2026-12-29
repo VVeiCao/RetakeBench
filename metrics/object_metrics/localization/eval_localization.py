@@ -41,6 +41,14 @@ def read_mask_video(path):
     return np.stack(frames, axis=0)
 
 
+def read_mask_frames(path) -> np.ndarray:
+    """(n, h, w) bool masks from a folder of PNG frames in file-name order."""
+    frames = [cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) > 127 for p in sorted(Path(path).glob("*.png"))]
+    if not frames:
+        return np.zeros((0, 1, 1), dtype=bool)
+    return np.stack(frames, axis=0)
+
+
 def resize_mask_to(pred, h, w):
     if pred.shape[1] == h and pred.shape[2] == w: return pred
     out = np.zeros((pred.shape[0], h, w), dtype=bool)
@@ -78,12 +86,12 @@ def bbox_iou(b1, b2):
 def gt_path_for_key(key, dataset_root):
     track, traj = key.split("__", 1)
     traj_root = dataset_root / "tracks" / track / "redirected" / traj
-    return traj_root / "mask.mp4"
+    return traj_root / "masks"
 
 
 def evaluate_case(pred_path, gt_path, area_thresh):
     pred = read_mask_video(pred_path)
-    gt = read_mask_video(gt_path)
+    gt = read_mask_frames(gt_path)
     if pred.shape[0] == 0 or gt.shape[0] == 0:
         return None
     pred = resize_mask_to(pred, gt.shape[1], gt.shape[2])

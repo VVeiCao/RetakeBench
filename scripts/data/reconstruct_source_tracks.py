@@ -58,7 +58,7 @@ def main() -> None:
         if args.dry_run:
             print(f"{video_path}\t{len(tracks)} tracks")
             for track_name, _ in tracks[:3]:
-                print(f"  -> {args.output_root / 'tracks' / track_name / 'video.mp4'}")
+                print(f"  -> {args.output_root / 'tracks' / track_name / 'frames'}")
             continue
         reconstruct_tracks_for_video(
             video_path,

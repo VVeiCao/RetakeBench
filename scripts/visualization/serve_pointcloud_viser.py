@@ -175,19 +175,9 @@ def missing_preview(label: str) -> np.ndarray:
     return image
 
 
-def load_mask_video(path: Path, color: tuple[int, int, int]) -> list[np.ndarray]:
-    if not path.exists():
-        return []
-    cap = cv2.VideoCapture(str(path))
-    frames = []
-    while True:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        frames.append(colorize_mask(gray, color=color))
-    cap.release()
-    return frames
+def load_mask_frames(path: Path, color: tuple[int, int, int]) -> list[np.ndarray]:
+    masks = (cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in sorted(path.glob("*.png")))
+    return [colorize_mask(mask, color=color) for mask in masks if mask is not None]
 
 
 def preview_rgb(image_bgr: np.ndarray) -> np.ndarray:
@@ -209,24 +199,15 @@ def load_rgb_video(path: Path) -> list[np.ndarray]:
     return frames
 
 
+def load_rgb_frames(path: Path) -> list[np.ndarray]:
+    images = (cv2.imread(str(p), cv2.IMREAD_COLOR) for p in sorted(path.glob("*.png")))
+    return [preview_rgb(image) for image in images if image is not None]
+
+
 def load_source_video_frames(
     track_dir: Path,
     frame_ids: list[str],
 ) -> dict[str, np.ndarray]:
-    video_candidates = [
-        track_dir / "video.mp4",
-        track_dir / "input.mp4",
-        track_dir / "source_video.mp4",
-        track_dir / "original_images.mp4",
-    ]
-    for path in video_candidates:
-        video_frames = load_rgb_video(path)
-        if video_frames:
-            return {
-                frame: video_frames[min(idx, len(video_frames) - 1)]
-                for idx, frame in enumerate(frame_ids)
-            }
-
     frame_dir_candidates = [track_dir / "frames"]
     for frame_dir in frame_dir_candidates:
         if not frame_dir.exists():
@@ -241,17 +222,23 @@ def load_source_video_frames(
                 frames[frame] = preview_rgb(image)
         if frames:
             return frames
+    video_candidates = [
+        track_dir / "video.mp4",
+        track_dir / "input.mp4",
+        track_dir / "source_video.mp4",
+        track_dir / "original_images.mp4",
+    ]
+    for path in video_candidates:
+        video_frames = load_rgb_video(path)
+        if video_frames:
+            return {
+                frame: video_frames[min(idx, len(video_frames) - 1)]
+                for idx, frame in enumerate(frame_ids)
+            }
     return {}
 
 
 def load_source_video_masks(track_dir: Path, frame_ids: list[str]) -> dict[str, np.ndarray]:
-    video_frames = load_mask_video(track_dir / "mask_video.mp4", color=(255, 132, 40))
-    if video_frames:
-        return {
-            frame: video_frames[min(idx, len(video_frames) - 1)]
-            for idx, frame in enumerate(frame_ids)
-        }
-
     masks = {}
     mask_dir = track_dir / "masks"
     for frame in frame_ids:
@@ -272,7 +259,7 @@ def load_target_video_masks(track_dir: Path) -> dict[str, list[np.ndarray]]:
         return {}
     masks = {}
     for traj_dir in sorted(p for p in redirected.iterdir() if p.is_dir()):
-        frames = load_mask_video(traj_dir / "mask.mp4", color=(80, 185, 255))
+        frames = load_mask_frames(traj_dir / "masks", color=(80, 185, 255))
         if frames:
             masks[traj_dir.name] = frames
     return masks
@@ -286,7 +273,7 @@ def load_target_depths(track_dir: Path) -> dict[str, list[np.ndarray]]:
         return {}
     depths = {}
     for traj_dir in sorted(p for p in redirected.iterdir() if p.is_dir()):
-        frames = load_rgb_video(traj_dir / "depth.mp4")
+        frames = load_rgb_frames(traj_dir / "depth")
         if frames:
             depths[traj_dir.name] = frames
     return depths
